@@ -36,7 +36,6 @@ input{font:inherit;padding:8px;border-radius:12px;border:2px solid var(--line);w
 </style>
 </head>
 <body>
-    <audio src="DEAMN - Sign (Lyric).mp3" autoplay loop></audio>
 <div id="app">
 <header><span id="nm"></span><span id="clock"></span><b id="coin"></b><button id="snd" aria-label="Âm thanh"></button><button id="set" aria-label="Cài đặt">⚙️</button></header>
 <div id="bars"></div>
@@ -46,6 +45,7 @@ input{font:inherit;padding:8px;border-radius:12px;border:2px solid var(--line);w
 <nav id="nav"></nav>
 </div>
 <div id="ov"><div id="box" role="dialog" aria-modal="true"><div id="head"><span id="title"></span><button id="x" aria-label="Đóng">✕</button></div><div id="body"></div></div></div>
+<audio id="bgm" src="DEAMN - Sign (Lyric).mp3" loop preload="auto"></audio>
 <script>
 const $=id=>document.getElementById(id),R=Math.random,KEY='meo-cua-toi-v1';
 const ITEMS={
@@ -74,6 +74,10 @@ const clamp=v=>Math.max(0,Math.min(100,v));
 let ac;
 function tone(a,b,d,type='sine',when=0){if(!S.sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+when;o.type=type;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+d);g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
 const sfx={meo(){tone(500,900,.15,'triangle');tone(900,450,.3,'triangle',.14)},eat(){[0,.18,.36].forEach(w=>tone(180,90,.08,'square',w))},coin(){tone(990,1000,.08);tone(1320,1330,.2,'sine',.08)},tap(){tone(440,600,.07)},bad(){tone(200,70,.3,'sawtooth')}};
+const bgm=$('bgm');bgm.volume=.35;let bgmReady=false;
+function syncBgm(){if(!bgm)return;if(S.sound){const p=bgm.play();if(p&&p.then)p.then(()=>{bgmReady=true}).catch(()=>{})}else bgm.pause()}
+function unlockBgm(e){if(bgmReady||!S.sound||!bgm.paused)return;if(e&&e.target&&e.target.closest&&e.target.closest('#snd'))return;syncBgm()}
+addEventListener('pointerdown',unlockBgm,{passive:true});addEventListener('keydown',unlockBgm,{passive:true});
 
 /* Vẽ */
 function oval(g,x,y,rx,ry,c,rot=0){g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,rot,0,7);g.fill()}
@@ -309,7 +313,7 @@ const d=el('details','',b);el('summary','Nâng cao',d);el('button','[Dev] Giả 
 const NAV=[['🍲','Cho ăn',feed],['🎾','Chơi',play],['💰','Kiếm tiền',earn],['🏪','Cửa hàng',()=>shop()],['👕','Tủ đồ',()=>wardrobe()],['💡','Ngủ/Đèn',lamp],['🏠','Nhà',house],['🐾','Nhận nuôi',()=>adopt()],['📊','Hồ sơ',profile]];
 $('nav').style.gridTemplateColumns='repeat(5,1fr)';
 for(const[i,n,fn]of NAV){const b=el('button','',$('nav'),fn);b.innerHTML=`<b>${i}</b>${n}`}
-$('snd').onclick=()=>{S.sound=!S.sound;sfx.tap();hud();save()};$('set').onclick=settings;
+$('snd').onclick=()=>{S.sound=!S.sound;sfx.tap();syncBgm();hud();save()};$('set').onclick=settings;
 function point(e){const r=$('room').getBoundingClientRect();ptr={x:(e.clientX-r.left)/r.width*400,y:(e.clientY-r.top)/r.height*420};
 if(mode)return;const hit=inRoom(S.room).find(c=>Math.hypot(ptr.x-rt(c).x,ptr.y-rt(c).y+50)<45);if(!hit)return;
 if(e.type=='pointerdown'&&hit.id!=S.sel)pick(hit);const m=rt(hit);
@@ -317,7 +321,7 @@ if(hit.id==S.sel&&!dark[S.room]&&m.act!='eat'&&!m.food&&T-lastPet>.7){lastPet=T;
 $('room').onpointermove=$('room').onpointerdown=point;
 let prev=performance.now(),acc=0;
 function loop(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;update(dt);room();if((acc+=dt)>.3){acc=0;hud()}requestAnimationFrame(loop)}
-daily();hud();setInterval(save,3000);addEventListener('pagehide',save);requestAnimationFrame(loop);
+daily();hud();syncBgm();setInterval(save,3000);addEventListener('pagehide',save);requestAnimationFrame(loop);
 checkDay();if(!P().name)naming(true);else gift();
 </script>
 </body>
