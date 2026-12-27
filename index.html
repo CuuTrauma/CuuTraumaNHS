@@ -162,7 +162,10 @@ return new Blob([v],{type:'audio/wav'})}
 /* Nhạc riêng cố định dạng JSON: thêm/sửa đường dẫn (.mp3/.ogg/.wav), URL hoặc base64 vào "src" */
 const CUSTOM_MUSIC={
   "custom_1":{"name":"🎵 PC - 10 Ngàn Năm ( Prod. Duckie ) [Official Audio]","src":"PC - 10 Ngàn Năm ( Prod. Duckie ) [Official Audio].mp3"},
-  "custom_2":{"name":"🌙 Nhạc riêng 2","src":""},
+  "custom_2":{"name":"🌙Táo - Blue Tequila (Official Video)","src":"Táo - Blue Tequila (Official Video).mp3"},
+  "custom_3":{"name":"An Thần (ft. Thắng) - Low G - Rap Nhà Làm","src":"An An Thần (ft. Thắng) - Low G - Rap Nhà Làm.mp3Thần (ft. Thắng) - Low G - Rap Nhà Làm.mp3"},
+  "custom_4":{"name":"Hẹn em dưới pháo hoa - Ân Ngờ và Kphuong [Official MV]","src":"Hẹn em dưới pháo hoa - Ân Ngờ và Kphuong [Official MV].mp3"},
+
 };
 const LOCAL_MUSIC={};
 let saveUpload=true,url='';
@@ -182,7 +185,7 @@ function setTrack(id){
     let handled=false;
     store('readonly',o=>{handled=true;const g=o.get(id);g.onsuccess=()=>g.result?load(g.result):setTrack(defaultTrack());g.onerror=()=>setTrack(defaultTrack())});
     setTimeout(()=>{if(!handled&&S.track==id&&!au.src)setTrack(defaultTrack())},400);
-  }
+  }Táo - Blue Tequila (Official Video)
 }
 setTrack(S.track||defaultTrack());
 addEventListener('pointerdown',bgm);addEventListener('keydown',bgm);document.addEventListener('visibilitychange',bgm);
