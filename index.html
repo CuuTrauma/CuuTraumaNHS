@@ -96,7 +96,7 @@ nav{grid-template-columns:repeat(6,1fr)!important}@media(min-width:900px){nav{gr
 <div id="lvup" role="status"></div>
 <div id="splash" role="dialog" aria-modal="true" aria-labelledby="splt"><div><span>🐱</span><h1 id="splt">Bản thử nghiệm game Trauma Cat</h1><p>developed by <b>Cừu Trauma</b></p><button id="go">Vào chơi</button></div></div>
 <div id="farm" hidden><div id="fw"><canvas id="fc" width="960" height="1280" aria-label="Vườn Cây"></canvas><div id="fbar"></div><button id="fx" aria-label="Về nhà">🏠</button></div></div>
-<div id="login" role="dialog" aria-modal="true" aria-label="Đăng nhập"><div id="lc"><canvas id="peek" width="640" height="150" aria-hidden="true"></canvas><h2>Trauma Cat 🐾</h2><input id="lu" placeholder="🐱 Tên đăng nhập" maxlength="16" autocomplete="username"><input id="lp" type="password" placeholder="🔒 Mật khẩu" maxlength="32" autocomplete="current-password"><div class="lrow"><label><input type="checkbox" id="lr"> Ghi nhớ tài khoản</label><button id="lf" class="link">Quên mật khẩu?</button></div><p id="le" role="alert"></p><button id="lin">Đăng nhập</button><button id="lreg">Đăng ký tài khoản mới</button><small>Tài khoản chỉ lưu trên máy này. Đừng dùng mật khẩu thật của bạn.</small></div></div>
+<div id="login" role="dialog" aria-modal="true" aria-label="Đăng nhập"><div id="lc"><canvas id="peek" width="640" height="150" aria-hidden="true"></canvas><h2>Mèo Của Tôi 🐾</h2><input id="lu" placeholder="🐱 Tên đăng nhập" maxlength="16" autocomplete="username"><input id="lp" type="password" placeholder="🔒 Mật khẩu" maxlength="32" autocomplete="current-password"><div class="lrow"><label><input type="checkbox" id="lr"> Ghi nhớ tài khoản</label><button id="lf" class="link">Quên mật khẩu?</button></div><p id="le" role="alert"></p><button id="lin">Đăng nhập</button><button id="lreg">Đăng ký tài khoản mới</button><button id="guest">Chơi không cần đăng nhập</button><small>Tài khoản chỉ lưu trên máy này. Đừng dùng mật khẩu thật của bạn.</small></div></div>
 <div id="toast" role="status"></div>
 <div id="ov"><div id="box" role="dialog" aria-modal="true"><div id="head"><span id="title"></span><button id="x" aria-label="Đóng">✕</button></div><div id="body"></div></div></div>
 <script>
@@ -758,6 +758,7 @@ $('lp').onkeydown=e=>{if(e.key=='Enter')$(user?'lin':'lreg').onclick()};
 let forgot=0;$('lf').onclick=()=>{if(!user)return err('Chưa có tài khoản nào.');if(!forgot){forgot=1;return err('Bấm lần nữa để tạo lại tài khoản. Tiến độ chơi vẫn giữ.')}forgot=0;user=null;putAcc();err('Đã xóa tài khoản cũ. Nhập thông tin rồi bấm “Đăng ký”.')};
 {const g=$('peek').getContext('2d');cat(g,190,215,{k:1.6,t:1,breed:'orange'});cat(g,450,215,{k:1.6,t:2,breed:'calico'})}
 if(user){$('lu').value=user.u;$('lr').checked=!!user.r;if(user.r)$('login').hidden=true}
+$('guest').onclick=()=>{$('login').hidden=true;sfx.tap()};
 function logout(){if(user){user.r=false;putAcc()}closeModal();$('lr').checked=false;$('login').hidden=false}
 
 /* Xếp hạng và chat (người chơi ảo) */
@@ -846,6 +847,50 @@ function loop(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;update(dt);roo
 daily();hud();setInterval(save,3000);addEventListener('pagehide',save);requestAnimationFrame(loop);
 $('go').onclick=()=>{$('splash').remove();bgm();sfx.meo()};$('go').focus();
 news();checkDay();if(!P().name)naming(true);else gift();
+</script>
+<script type="module">
+/* Firebase: tài khoản, xếp hạng, chat. Không tải được thì game giữ chế độ trên máy. */
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+import {getAnalytics,isSupported} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js';
+import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged,setPersistence,browserLocalPersistence,browserSessionPersistence} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import {getFirestore,doc,setDoc,addDoc,collection,query,orderBy,where,limit,getDocs,getCountFromServer,onSnapshot,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+const app=initializeApp({apiKey:"AIzaSyDLYN6_oypjoSNmMLoTlcOhgD-xqDxOibM",authDomain:"cuutrauma.firebaseapp.com",projectId:"cuutrauma",storageBucket:"cuutrauma.firebasestorage.app",messagingSenderId:"415389041761",appId:"1:415389041761:web:d20ab90b58221dcabe5620",measurementId:"G-14PY3GQQSF"});
+isSupported().then(ok=>ok&&getAnalytics(app)).catch(()=>{});
+const auth=getAuth(app),db=getFirestore(app);
+let me=null;
+const uname=()=>me.email.split('@')[0];
+const msg=t=>$('le').textContent=t;
+const ERR={'auth/email-already-in-use':'Tên này đã có người dùng.','auth/invalid-credential':'Sai tên đăng nhập hoặc mật khẩu.','auth/too-many-requests':'Thử quá nhiều lần, chờ một lúc nhé.','auth/network-request-failed':'Không có mạng.','auth/configuration-not-found':'Firebase chưa bật Authentication.','auth/operation-not-allowed':'Chưa bật Email/Password trong Firebase.'};
+async function go(create){const u=$('lu').value.trim().toLowerCase(),pw=$('lp').value;
+if(!/^[a-z0-9_]{3,16}$/.test(u))return msg('Tên 3–16 ký tự: chữ không dấu, số hoặc _');if(pw.length<6)return msg('Mật khẩu từ 6 ký tự.');
+msg('Đang kết nối...');try{await setPersistence(auth,$('lr').checked?browserLocalPersistence:browserSessionPersistence);
+await(create?createUserWithEmailAndPassword:signInWithEmailAndPassword)(auth,u+'@cuutrauma.game',pw)}catch(e){msg((ERR[e.code]||'Lỗi đăng nhập.')+' ('+e.code+')')}}
+$('lin').onclick=()=>go(false);$('lreg').onclick=()=>go(true);
+$('lp').onkeydown=e=>{if(e.key=='Enter')go(false)};
+$('lf').onclick=()=>msg('Hãy nhắn quản trị viên Cừu Trauma để được cấp lại tài khoản.');
+document.querySelector('#lc small').textContent='Đăng nhập trực tuyến. Đừng dùng mật khẩu bạn đang dùng ở nơi khác.';
+logout=()=>{closeModal();signOut(auth)};
+const stats=()=>({name:uname(),breed:P().breed,coin:Math.floor(S.coin),harvest:S.stat.harvest||0,bond:S.cats.reduce((n,c)=>n+c.bond.lv,0),at:serverTimestamp()});
+const push=()=>me?setDoc(doc(db,'scores',me.uid),stats()).catch(e=>console.warn(e.code)):Promise.resolve();
+onAuthStateChanged(auth,u=>{me=u;$('login').hidden=!!u;if(u){$('lp').value='';msg('');if(S.player.name=='Sen')S.player.name=uname();save();hud();push()}});
+setInterval(push,60000);
+const fail=(el_,e)=>{console.warn(e);el_.textContent='Không tải được. Kiểm tra mạng và Firestore Rules.'};
+const RANK={coin:'Tài Phú 🪙',garden:'Vườn Cây 🌾',bond:'Thân Thiết ❤️'},FIELD={coin:'coin',garden:'harvest',bond:'bond'};
+ranking=(tab='coin')=>{if(!me){$('login').hidden=false;msg('Đăng nhập để dùng tính năng này.');return}open('Bảng Xếp Hạng 👑',async b=>{const t=el('div','',b);t.className='tabs';for(const[k,v]of Object.entries(RANK))el('button',v,t,()=>ranking(k)).className=k==tab?'on':'';
+const list=el('div','Đang tải...',b),f=FIELD[tab];try{await push();const col=collection(db,'scores'),snap=await getDocs(query(col,orderBy(f,'desc'),limit(8))),mine=stats()[f],rank=(await getCountFromServer(query(col,where(f,'>',mine)))).data().count+1;
+list.textContent='';const all=snap.docs.map(d=>({...d.data(),id:d.id})),pod=el('div','',list);pod.className='podium';
+const row=(q,i,self)=>{const d=el('div','',list);d.className='rk'+(self?' me':'');el('b','#'+i,d);face(d,q.breed);el('span',q.name,d);el('b',String(q[f]),d)};
+for(const i of[1,0,2]){const q=all[i];if(!q)continue;const d=el('div','',pod);el('div',['🥇','🥈','🥉'][i],d);face(d,q.breed);el('b',q.name,d);el('div',String(q[f]),d)}
+all.slice(3).forEach((q,i)=>row(q,i+4,q.id==me.uid));el('div','Hạng của bạn',list);row(stats(),rank,true)}catch(e){fail(list,e)}})};
+const CH={world:'Thế Giới 🌍',farm:'Hội Làm Vườn 🌾',friend:'Kết Bạn 🐾'};let last=0;
+chat=(ch='world')=>{if(!me){$('login').hidden=false;msg('Đăng nhập để dùng tính năng này.');return}let stop=()=>{};open('Chat Cộng Đồng 💬',b=>{const t=el('div','',b);t.className='tabs';for(const[k,v]of Object.entries(CH))el('button',v,t,()=>chat(k)).className=k==ch?'on':'';
+const log=el('div','Đang tải...',b);log.id='log';const col=collection(db,'chat_'+ch);
+stop=onSnapshot(query(col,orderBy('at','desc'),limit(40)),snap=>{log.textContent='';for(const s of snap.docs.slice().reverse()){const m=s.data({serverTimestamps:'estimate'}),d=el('div','',log);d.className='msg'+(m.uid==me.uid?' self':'');face(d,m.breed);const x=el('div','',d);el('small',`${m.name} · ${m.at.toDate().toTimeString().slice(0,5)}`,x);
+if(m.k){const c=el('canvas','',x);c.className='stk';c.width=c.height=110;cat(c.getContext('2d'),55,104,{t:1,breed:m.breed,mood:m.k})}else el('span',m.m,x)}log.scrollTop=log.scrollHeight},e=>fail(log,e));
+const send=async(m,k)=>{if((!m&&!k)||Date.now()-last<2000)return false;last=Date.now();try{await addDoc(col,{uid:me.uid,name:uname(),breed:P().breed,m,k,at:serverTimestamp()});return true}catch(e){say('Chưa gửi được tin nhắn.');return false}};
+const st=el('div','',b);st.className='tabs';st.hidden=true;for(const[k,n]of[['blep','😺 Vui'],['wow','💧 Tưới cây'],['love','😻 Thả tim']])el('button',n,st,()=>{st.hidden=true;send('',k)});
+const f=el('div','',b);f.className='send';el('button','😺',f,()=>st.hidden=!st.hidden).ariaLabel='Nhãn dán';const i=el('input','',f);i.maxLength=120;i.placeholder='Nhập tin nhắn...';
+const submit=async()=>{const v=i.value.trim();i.value='';if(!await send(v,'')&&!i.value)i.value=v};el('button','✈️ Gửi',f,submit);i.onkeydown=e=>{if(e.key=='Enter'&&!e.isComposing)submit()}});onClose=()=>stop()};
 </script>
 </body>
 </html>
