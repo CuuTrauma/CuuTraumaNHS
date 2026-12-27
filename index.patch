@@ -1,0 +1,88 @@
+diff --git a/index.html b/index.html
+--- a/index.html
++++ b/index.html
+@@ -159,10 +159,32 @@
+ for(let i=0;i<len;i++){const k=Math.floor(i/n),t=(i%n)/sr,env=Math.min(1,t*40)*Math.min(1,(step-t)*20)*Math.exp(-t*2/step),f=m=>Math.sin(6.2832*261.63*2**(m/12)*t);
+ v.setInt16(44+i*2,(f(notes[k])*.55+f(notes[k-k%4]-12)*.25)*env*22000,true)}
+ return new Blob([v],{type:'audio/wav'})}
+-let url='';
+-function load(src){if(url)URL.revokeObjectURL(url);url='';if(typeof src!='string')src=url=URL.createObjectURL(src);au.src=src;bgm()}
+-function setTrack(id){S.track=id;if(id=='sign'&&MUSIC)load(MUSIC);else if(SYNTH[id])load(wav(SYNTH[id][1],SYNTH[id][2]));else store('readonly',o=>{const g=o.get(id);g.onsuccess=()=>g.result?load(g.result):setTrack(MUSIC?'sign':'calm')})}
+-setTrack(S.track||(MUSIC?'sign':'calm'));
++/* Nhạc riêng cố định dạng JSON: thêm/sửa đường dẫn (.mp3/.ogg/.wav), URL hoặc base64 vào "src" */
++const CUSTOM_MUSIC={
++  "custom_1":{"name":"🎵 Nhạc riêng 1","src":""},
++  "custom_2":{"name":"🌙 Nhạc riêng 2","src":""}
++};
++const LOCAL_MUSIC={};
++let saveUpload=true,url='';
++const customTracks=()=>Object.entries(CUSTOM_MUSIC).filter(([,v])=>v&&typeof v.src=='string'&&v.src.trim());
++const defaultTrack=()=>MUSIC?'sign':(customTracks()[0]?customTracks()[0][0]:'calm');
++const cleanName=n=>String(n||'Nhạc của tôi').replace(/\.[^.]+$/,'')||'Nhạc của tôi';
++au.onerror=()=>{if(au.src&&S.music&&typeof say=='function')say('Không phát được bài nhạc này. Hãy kiểm tra tệp hoặc đường dẫn.')};
++function load(src){if(url)URL.revokeObjectURL(url);url='';if(typeof src!='string')src=url=URL.createObjectURL(src);au.src=src;bgm()}
++function setTrack(id){
++  S.track=id;
++  const cm=CUSTOM_MUSIC[id];
++  if(id=='sign'&&MUSIC)load(MUSIC);
++  else if(cm&&typeof cm.src=='string'&&cm.src.trim())load(cm.src.trim());
++  else if(SYNTH[id])load(wav(SYNTH[id][1],SYNTH[id][2]));
++  else if(LOCAL_MUSIC[id])load(LOCAL_MUSIC[id].file);
++  else{
++    let handled=false;
++    store('readonly',o=>{handled=true;const g=o.get(id);g.onsuccess=()=>g.result?load(g.result):setTrack(defaultTrack());g.onerror=()=>setTrack(defaultTrack())});
++    setTimeout(()=>{if(!handled&&S.track==id&&!au.src)setTrack(defaultTrack())},400);
++  }
++}
++setTrack(S.track||defaultTrack());
+ addEventListener('pointerdown',bgm);addEventListener('keydown',bgm);document.addEventListener('visibilitychange',bgm);
+ let ac;
+ function tone(a,b,d,type='sine',when=0){if(!S.sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+when;o.type=type;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+d);g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+@@ -971,11 +993,42 @@
+ function music(){open('Chọn nhạc 🎵',b=>{
+ const vr=el('div','',b);vr.className='row';el('span','🔊 Âm lượng:',vr);const sl=el('input','',vr);sl.type='range';sl.min=0;sl.max=100;sl.value=Math.round(S.vol*100);const vt=el('b',sl.value+'%',vr);sl.oninput=()=>{S.vol=sl.value/100;au.volume=S.vol;vt.textContent=sl.value+'%';save()};
+ const list=el('div','',b);
+-const row=(id,name,del)=>{const d=el('div','',list);d.className='tabs';const x=el('button',(S.track==id&&S.music?'▶ ':'')+name,d,()=>{S.music=true;setTrack(id);save();hud();music()});if(S.track==id)x.className='on';if(del)el('button','🗑',d,()=>{store('readwrite',o=>{o.delete(id);o.transaction.oncomplete=()=>{if(S.track==id)setTrack(MUSIC?'sign':'calm');music()}})}).ariaLabel='Xóa '+name};
+-if(MUSIC)row('sign','DEAMN – Sign');for(const[id,v]of Object.entries(SYNTH))row(id,v[0]);
+-store('readonly',o=>{const k=o.getAllKeys();k.onsuccess=()=>k.result.forEach(id=>{const g=o.transaction.db.transaction('f').objectStore('f').get(id);g.onsuccess=()=>row(id,g.result.name||'Nhạc của tôi',true)})});
+-el('button',S.music?'⏸ Tắt nhạc':'▶ Bật nhạc',b,()=>{S.music=!S.music;bgm();save();hud();music()});
+-el('p','Thêm bài từ máy của bạn:',b);const i=el('input','',b);i.type='file';i.accept='audio/*';i.onchange=()=>{const f=i.files[0];if(!f)return;const id='u:'+Date.now();S.track=id;S.music=true;load(f);store('readwrite',o=>{o.put(f,id);o.transaction.oncomplete=music});save();hud()}})}
++const shown=new Set();
++const row=(id,name,del,inDb)=>{
++  if(shown.has(id))return;shown.add(id);
++  const d=el('div','',list);d.className='tabs';
++  const x=el('button',(S.track==id&&S.music?'▶ ':'')+name,d,()=>{S.music=true;setTrack(id);save();hud();music()});
++  if(S.track==id)x.className='on';
++  if(del)el('button','🗑',d,()=>{
++    const done=()=>{if(S.track==id){setTrack(defaultTrack());save()}hud();music()};
++    delete LOCAL_MUSIC[id];
++    if(inDb){let ok=false;store('readwrite',o=>{ok=true;o.delete(id);o.transaction.oncomplete=done});setTimeout(()=>{if(!ok)done()},150)}
++    else done();
++  }).ariaLabel='Xóa '+name;
++};
++if(MUSIC)row('sign','DEAMN – Sign');
++for(const[id,v]of customTracks())row(id,v.name||id);
++for(const[id,v]of Object.entries(SYNTH))row(id,v[0]);
++for(const[id,v]of Object.entries(LOCAL_MUSIC))row(id,'🎧 '+v.name+(v.saved?'':' (phiên này)'),true,v.saved);
++store('readonly',o=>{const k=o.getAllKeys();k.onsuccess=()=>k.result.forEach(id=>{if(shown.has(id))return;const g=o.transaction.db.transaction('f').objectStore('f').get(id);g.onsuccess=()=>g.result&&row(id,'🎧 '+cleanName(g.result.name),true,true)})});
++el('button',S.music?'⏸ Tắt nhạc':'▶ Bật nhạc',b,()=>{S.music=!S.music;bgm();save();hud();music()});
++el('p','📂 Cài nhạc riêng từ máy (chỉ chạy trong trình duyệt):',b);
++const opt=el('label','',b);opt.className='row';
++const cb=el('input','',opt);cb.type='checkbox';cb.checked=saveUpload;cb.style.cssText='width:auto;margin:0';cb.onchange=()=>saveUpload=cb.checked;
++el('span','Lưu trong trình duyệt cho lần mở sau (bỏ chọn = chỉ phát phiên này)',opt);
++const i=el('input','',b);i.type='file';i.accept='audio/*';i.multiple=true;
++i.onchange=()=>{
++  const files=[...i.files];if(!files.length)return;
++  const persist=saveUpload,now=Date.now();
++  let firstId='',firstFile=null;
++  files.forEach((f,idx)=>{
++    const id='u:'+now+'_'+idx;
++    LOCAL_MUSIC[id]={name:cleanName(f.name),file:f,saved:persist};
++    if(!firstId){firstId=id;firstFile=f}
++    if(persist)store('readwrite',o=>o.put(f,id));
++  });
++  S.track=firstId;S.music=true;load(firstFile);save();hud();music();
++}})}
+ const mb=el('button','🎵');mb.ariaLabel='Chọn nhạc';$('set').before(mb);mb.onclick=()=>{sfx.tap();music()};
+ const NAV=[['🍲','Cho ăn',feed],['🎾','Chơi',play],['💰','Kiếm tiền',earn],['🏪','Cửa hàng',()=>shop()],['👕','Tủ đồ',()=>wardrobe()],['💡','Ngủ/Đèn',lamp],['🏠','Nhà',house],['🐾','Nhận nuôi',()=>adopt()],['📊','Hồ sơ',profile],['🌱','Vườn Cây',farm],['🏆','Xếp hạng',()=>ranking()],['💬','Chat',()=>chat()]];
+ $('nav').style.gridTemplateColumns='repeat(5,1fr)';
